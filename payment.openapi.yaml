@@ -1,0 +1,214 @@
+openapi: 3.0.3
+info:
+  title: ECI Payment Service API
+  version: 1.0.0
+  description: |
+    Implemented contract for payment-service in this workspace.
+    Supports idempotent charge and refund operations.
+servers:
+  - url: http://localhost:3004
+paths:
+  /health:
+    get:
+      summary: Health check
+      responses:
+        '200':
+          description: Healthy
+
+  /v1/payments:
+    get:
+      summary: List payments
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [SUCCESS, FAILED, REFUNDED]
+        - in: query
+          name: order_id
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Paginated payments
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPayments'
+
+  /v1/payments/charge:
+    post:
+      summary: Charge payment (idempotent)
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+        - in: header
+          name: x-fail-payment
+          schema:
+            type: string
+            enum: ['true', 'false']
+          description: Testing switch implemented in service
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [order_id, amount, method]
+              properties:
+                order_id:
+                  type: string
+                amount:
+                  type: number
+                  format: float
+                method:
+                  type: string
+                  example: UPI
+      responses:
+        '201':
+          description: Charge success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        '200':
+          description: Idempotent replay (existing record)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        '402':
+          description: Charge failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        '400':
+          $ref: '#/components/responses/StandardError'
+
+  /v1/payments/{paymentId}/refund:
+    post:
+      summary: Refund payment (idempotent)
+      parameters:
+        - $ref: '#/components/parameters/PaymentIdPath'
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                amount:
+                  type: number
+                  format: float
+      responses:
+        '201':
+          description: Refund success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        '200':
+          description: Idempotent replay
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        '404':
+          $ref: '#/components/responses/StandardError'
+        '400':
+          $ref: '#/components/responses/StandardError'
+
+components:
+  parameters:
+    Page:
+      in: query
+      name: page
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    Limit:
+      in: query
+      name: limit
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 10
+    IdempotencyKeyHeader:
+      in: header
+      name: Idempotency-Key
+      required: true
+      schema:
+        type: string
+    PaymentIdPath:
+      in: path
+      name: paymentId
+      required: true
+      schema:
+        type: string
+  responses:
+    StandardError:
+      description: Standard error format
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    Error:
+      type: object
+      required: [code, message, correlationId]
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        correlationId:
+          type: string
+    Payment:
+      type: object
+      properties:
+        payment_id:
+          type: string
+        order_id:
+          type: string
+        amount:
+          type: number
+          format: float
+        method:
+          type: string
+        status:
+          type: string
+          enum: [SUCCESS, FAILED, REFUNDED]
+        reference:
+          type: string
+        operation_type:
+          type: string
+          enum: [CHARGE, REFUND]
+        original_payment_id:
+          type: string
+          nullable: true
+        idempotency_key:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    PaginatedPayments:
+      type: object
+      properties:
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Payment'
