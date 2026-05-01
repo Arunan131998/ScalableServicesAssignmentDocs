@@ -97,6 +97,21 @@ paths:
         '404':
           $ref: '#/components/responses/StandardError'
 
+  /v1/shipments/{shipmentId}:
+    get:
+      summary: Get shipment by ID
+      parameters:
+        - $ref: '#/components/parameters/ShipmentIdPath'
+      responses:
+        '200':
+          description: Shipment found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shipment'
+        '404':
+          $ref: '#/components/responses/StandardError'
+
 components:
   parameters:
     Page:
