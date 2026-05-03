@@ -87,6 +87,21 @@ paths:
         '400':
           $ref: '#/components/responses/StandardError'
 
+  /v1/payments/{paymentId}:
+    get:
+      summary: Get payment by ID
+      parameters:
+        - $ref: '#/components/parameters/PaymentIdPath'
+      responses:
+        '200':
+          description: Payment record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        '404':
+          $ref: '#/components/responses/StandardError'
+
   /v1/payments/{paymentId}/refund:
     post:
       summary: Refund payment (idempotent)
